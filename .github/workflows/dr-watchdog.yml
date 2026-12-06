@@ -5,7 +5,7 @@ on:
     - cron: '23 */6 * * *'
 permissions: {}
 concurrency:
-  group: n8n-backups-writer
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 jobs:
   run:
