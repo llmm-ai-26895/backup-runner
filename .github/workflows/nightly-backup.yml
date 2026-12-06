@@ -1,0 +1,30 @@
+name: nightly-backup
+on:
+  workflow_dispatch: {}
+
+permissions: {}
+concurrency:
+  group: n8n-backups-writer
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: install pg client 17
+        run: |
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null 2>&1
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          pg_dump --version
+      - name: nightly
+        env:
+          DB_CONN: ${{ secrets.DB_CONN }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          TEAM_BACKUP_KEY: ${{ secrets.TEAM_BACKUP_KEY }}
+          GH_PUSH_TOKEN: ${{ secrets.GH_PUSH_TOKEN }}
+          GL_MIRROR_TOKEN: ${{ secrets.GL_MIRROR_TOKEN }}
+        run: bash scripts/run.sh nightly
