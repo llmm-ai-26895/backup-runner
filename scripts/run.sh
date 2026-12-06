@@ -2,7 +2,14 @@
 # JOB = nightly | mirror | watchdog | probe. Public repo: never print hosts, tokens, connection strings or tool stderr.
 set -u; set +x
 JOB="${1:-probe}"
-: "${DB_CONN:?}" "${DB_PASSWORD:?}" "${TEAM_BACKUP_KEY:?}" "${GH_PUSH_TOKEN:?}" "${GL_MIRROR_TOKEN:?}"
+case "$JOB" in
+  nightly) : "${DB_CONN:?}" "${DB_PASSWORD:?}" "${TEAM_BACKUP_KEY:?}" "${GH_PUSH_TOKEN:?}" "${GL_MIRROR_TOKEN:?}" ;;
+  mirror)  : "${GH_PUSH_TOKEN:?}" "${GL_MIRROR_TOKEN:?}" ;;
+  watchdog) : "${GH_PUSH_TOKEN:?}" ;;
+  probe)   : "${GH_PUSH_TOKEN:?}" "${GL_MIRROR_TOKEN:?}" ;;
+  *) echo "unknown job"; exit 9 ;;
+esac
+GL_MIRROR_TOKEN="${GL_MIRROR_TOKEN:-none}"
 GHREPO=https://github.com/llmm-ai-26895/n8n-backups.git
 GLREPO=https://gitlab.com/llmm-ai-26895/n8n-backups-mirror.git
 GH_AUTH="Authorization: Basic $(printf 'x-access-token:%s' "$GH_PUSH_TOKEN" | base64 -w0)"

@@ -1,7 +1,8 @@
 name: nightly-backup
 on:
   workflow_dispatch: {}
-
+  schedule:
+    - cron: '17 3 * * *'
 permissions: {}
 concurrency:
   group: n8n-backups-writer

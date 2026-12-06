@@ -1,6 +1,8 @@
 name: keepalive
 on:
   workflow_dispatch: {}
+  schedule:
+    - cron: '11 4 1 * *'
 permissions:
   contents: write
 jobs:
