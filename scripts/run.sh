@@ -21,14 +21,21 @@ fi
 rm -rf /tmp/repo; GH clone -q $GHREPO /tmp/repo || { echo "CLONE_FAIL"; exit 1; }
 cd /tmp/repo; git config user.name backup-bot; git config user.email llmm26895+ai@gmail.com
 parity(){
-  GHH=$(git rev-parse HEAD); GLH=$(GLG ls-remote $GLREPO refs/heads/main | cut -f1)
-  if [ "$GHH" != "$GLH" ]; then GLG push -q $GLREPO HEAD:main; GLH=$(GLG ls-remote $GLREPO refs/heads/main | cut -f1); fi
-  [ "$GHH" = "$GLH" ] && M=yes || M=no
+  # reconcile with concurrent writers (agents push d1 exports): rebase, push GitHub, then mirror; retry before declaring a mismatch
+  M=no
+  for i in 1 2 3; do
+    GH pull --rebase -q origin main
+    GH push -q origin HEAD:main || { sleep 10; continue; }
+    GLG push -q $GLREPO HEAD:main
+    GHH=$(GH ls-remote origin refs/heads/main | cut -f1); GLH=$(GLG ls-remote $GLREPO refs/heads/main | cut -f1)
+    [ -n "$GHH" ] && [ "$GHH" = "$GLH" ] && { M=yes; break; }
+    sleep 15
+  done
+  GHH=$(git rev-parse HEAD)
   echo "$TS | llmm-ai-26895/n8n-backups | github $GHH | gitlab ${GLH:-none} | MATCH $M" >> incidents.md
   if [ "$M" = no ]; then N=$(printf '%02d' $(( $(grep -c "INC-$(date -u +%Y%m%d)-" incidents.md) + 1 ))); echo "$TS | INC-$(date -u +%Y%m%d)-$N | mirror | github $GHH vs gitlab ${GLH:-none} | runbook scenario 5 | $RUN" >> incidents.md; fi
   git add incidents.md; git commit -qm "mirror parity log $TS match=$M ($JOB, public runner)" || true
-  GH pull --rebase -q origin main || true
-  if GH push -q origin HEAD:main; then for i in 1 2 3; do GLG push -q $GLREPO HEAD:main && break; sleep 20; done; fi
+  GH pull --rebase -q origin main; GH push -q origin HEAD:main && GLG push -q $GLREPO HEAD:main
   echo "parity match=$M"
 }
 case "$JOB" in
