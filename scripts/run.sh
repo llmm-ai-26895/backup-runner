@@ -11,6 +11,7 @@ echo "::add-mask::$(printf 'x-access-token:%s' "$GH_PUSH_TOKEN" | base64 -w0)"
 echo "::add-mask::$(printf 'oauth2:%s' "$GL_MIRROR_TOKEN" | base64 -w0)"
 GH(){ git -c "http.extraheader=$GH_AUTH" "$@" 2>/dev/null; }
 GLG(){ git -c "http.extraheader=$GL_AUTH" "$@" 2>/dev/null; }
+PGBIN=/usr/lib/postgresql/17/bin
 TS=$(date -u +%Y-%m-%dT%H:%MZ)
 RUN="runner ${GITHUB_RUN_ID:-local}"
 echo "job=$JOB ts=$TS"
@@ -33,11 +34,11 @@ parity(){
 case "$JOB" in
 nightly)
   mkdir -p dumps; D="dumps/$(date -u +%Y-%m-%dT%H%MZ).dump.enc"
-  if ! PGPASSWORD="$DB_PASSWORD" pg_dump "$DB_CONN" -n n8n -Fc -f /tmp/n8n.dump 2>/dev/null; then
+  if ! PGPASSWORD="$DB_PASSWORD" "$PGBIN"/pg_dump "$DB_CONN" -n n8n -Fc -f /tmp/n8n.dump 2>/dev/null; then
     echo "$TS | nightly-backup ($RUN) | fail | pg_dump error | none" >> incidents.md; git add incidents.md; git commit -qm "incident log: fail $TS"; GH push -q origin HEAD:main; echo "PG_DUMP_FAIL"; exit 2; fi
-  CNT=$(pg_restore -l /tmp/n8n.dump | wc -l)
+  CNT=$("$PGBIN"/pg_restore -l /tmp/n8n.dump | wc -l)
   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/n8n.dump -out "$D" -pass env:TEAM_BACKUP_KEY || { echo ENC_FAIL; exit 3; }
-  V=$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$D" -pass env:TEAM_BACKUP_KEY | pg_restore -l | wc -l)
+  V=$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$D" -pass env:TEAM_BACKUP_KEY | "$PGBIN"/pg_restore -l | wc -l)
   [ "$V" = "$CNT" ] || { echo VERIFY_FAIL; exit 4; }
   rm -f /tmp/n8n.dump; SIZE=$(stat -c%s "$D"); SHA=$(sha256sum "$D" | cut -d' ' -f1)
   echo "$TS | nightly-backup ($RUN, https://github.com/${GITHUB_REPOSITORY:-llmm-ai-26895/backup-runner}/actions/runs/${GITHUB_RUN_ID:-0}) | success | $D | $SIZE bytes | sha256 $SHA | verify_toc $V" >> incidents.md
