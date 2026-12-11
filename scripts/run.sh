@@ -39,6 +39,18 @@ parity(){
     sleep 15
   done
   GHH=$(git rev-parse HEAD)
+  # mirror backups-inworker branch (HEAD-for-branch, no rebase; agents push d1 exports directly)
+  MBI=no; BIH=""; GLBI=""
+  if GH fetch -q origin refs/heads/backups-inworker; then
+    BIH=$(git rev-parse FETCH_HEAD)
+    for i in 1 2 3; do
+      GLG push -q $GLREPO "$BIH:refs/heads/backups-inworker"
+      GLBI=$(GLG ls-remote $GLREPO refs/heads/backups-inworker | cut -f1)
+      [ -n "$GLBI" ] && [ "$BIH" = "$GLBI" ] && { MBI=yes; break; }
+      sleep 15
+    done
+  fi
+  echo "$TS | llmm-ai-26895/n8n-backups | branch backups-inworker | github ${BIH:-none} | gitlab ${GLBI:-none} | MATCH $MBI" >> incidents.md
   echo "$TS | llmm-ai-26895/n8n-backups | github $GHH | gitlab ${GLH:-none} | MATCH $M" >> incidents.md
   if [ "$M" = no ]; then N=$(printf '%02d' $(( $(grep -c "INC-$(date -u +%Y%m%d)-" incidents.md) + 1 ))); echo "$TS | INC-$(date -u +%Y%m%d)-$N | mirror | github $GHH vs gitlab ${GLH:-none} | runbook scenario 5 | $RUN" >> incidents.md; fi
   git add incidents.md; git commit -qm "mirror parity log $TS match=$M ($JOB, public runner)" || true
